@@ -1104,7 +1104,7 @@ Same rules for the API ([`s3d-api`](../s3d-api/SKILL.md): write into `s3d_model`
 
    Wind goes on the **faces only** — never on interior members. A windward value at `level_N` acts from the level below up to that elevation (stepped; using the upper value over the band is conservative).
 
-   Area loads only for a plain rectangular frame (no face plates, the same plan on every storey, a column at each corner); otherwise `distributed_loads`. In an S3D App, call `S3D.area_loads.checkAll()` after adding them: if any you added are in its `issues`, remove all of them and apply the wind as `distributed_loads` instead of repairing them (see the "Area loads" section of [`s3d-apps`](../s3d-apps/SKILL.md)).
+   Area loads per rectangular wall panel: split each exposed wall where its height changes (a lower wing, the wall above a lower roof) and give each panel a one-way area load onto its columns, with a node at each corner. Slabs and roof decks don't matter; a panel with wall plates, or without corner nodes, gets `distributed_loads`. Never load an awkward plan with angled or non-rectangular area loads: split it into rectangles. In an S3D App, call `S3D.area_loads.checkAll()` after adding them: if any you added are in its `issues`, remove all of them and apply the wind as `distributed_loads` instead of repairing them (see the "Area loads" section of [`s3d-apps`](../s3d-apps/SKILL.md)).
 
 4. **Units:** convert `units.pressure` to the model's pressure unit (`settings.units`): metric S3D default `kpa` ← `pa` / 1000; imperial `ksf` ← `psf` / 1000. Lengths: `units.length` vs model (`m`, `ft`). Never mix — S3D cannot mix imperial and metric.
 
