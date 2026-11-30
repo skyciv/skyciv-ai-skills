@@ -1,13 +1,13 @@
 ---
 name: cloudcad-api
-description: "Use when generating or saving a 2D engineering drawing through the SkyCiv CloudCAD API — building the cad_data JSON for cloudcad.model.create and saving it with cloudcad.file.save. Covers canvases, lines, polylines (circles/arcs), linear/angle/radius dimensions, leader and multi-leader text, text, tables, axes/gridlines, construction lines, revision clouds, hatches, images, layers, blocks (blockReferences/block_instances), attributeStyles sizing, pdfExport pages and the default A2 page + title block, units (canvasLengthUnits) and the y-negative-up coordinate system. Trigger even without the word SkyCiv or CAD, e.g. 'draft a plan/elevation/section of this', 'produce a drawing sheet with a title block', 'dimension this truss', 'turn this S3D model into a drawing', 'add a revision cloud', 'export a drawing from my app'. Not for 3D structural models or analysis (use s3d-api), not for 3D visualisation (use renderer), and not for reading a floor-plan image (use schema-agent)."
+description: "Use when generating or saving a 2D engineering drawing through the SkyCiv CloudCAD API — building the cad_data JSON for cloudcad.model.create, saving it (cloudcad.file.save) and exporting a PDF (cloudcad.export.pdf). Covers canvases, lines, polylines (circles/arcs), linear/angle/radius dimensions, leader and multi-leader text, text, tables, axes/gridlines, construction lines, revision clouds, hatches, images, layers, blocks (blockReferences/block_instances), attributeStyles sizing, pdfExport pages and the default A2 page + title block, units (canvasLengthUnits) and the y-negative-up coordinate system. Trigger even without the word SkyCiv or CAD, e.g. 'draft a plan/elevation/section of this', 'produce a drawing sheet with a title block', 'dimension this truss', 'turn this S3D model into a drawing', 'add a revision cloud', 'export a drawing from my app'. Not for 3D structural models or analysis (use s3d-api), not for 3D visualisation (use renderer), and not for reading a floor-plan image (use schema-agent)."
 ---
 
 # CloudCAD API — 2D drawings
 
 Build a CloudCAD drawing as a JSON object (`cad_data`), send it with `cloudcad.model.create`, then
-store it with `cloudcad.file.save`. This skill covers the `cad_data` schema and the
-`cloudcad.model` / `cloudcad.file` namespaces.
+store it with `cloudcad.file.save` or print it with `cloudcad.export.pdf`. This skill covers the
+`cad_data` schema and the `cloudcad.model` / `cloudcad.file` / `cloudcad.export` namespaces.
 
 > **Prerequisite:** auth, `options` and the `{ auth, options, functions }` envelope are in
 > [`skyciv-api-v3`](../skyciv-api-v3/SKILL.md). **No `S3D.session.start` is needed.**
@@ -113,7 +113,7 @@ Verified live: this renders a 6 m × 4 m rectangle with a dimension and a label,
 | `cloudcad.model.create` | `cad_data` (object) | `{status: 0, msg: "CloudCAD session successfully created.", data: ""}`, plus a new `session_id`. The docs' msg text is out of date. |
 | `cloudcad.file.save` | `name`, `path` (strings); `public_share`, `return_uid_url` (booleans) | `data` is always `https://platform.skyciv.com/cad?u=<uid>`. **No `public_link` is returned, whatever `public_share` / `return_uid_url` are set to.** |
 | `cloudcad.file.open` | `name` + `path`, or `uid` | `{status: 0, msg: "", data: ""}`, **even for a file that doesn't exist**, and nothing appears in the session. Don't build on it (see Gotchas). |
-| `cloudcad.export.pdf` | none (exports the model just created, using its `pdfExport.pdfPages`) | `data.download_link`: a temporary `https://solver.skyciv.com/temp/<id>.pdf`. Verified 2026-11-25 (MT Solar uses `create` + `export.pdf` in one request). |
+| `cloudcad.export.pdf` | all optional: `quality` (number, default `4`), `pdfPages` (array), `savedSettings` (object). Exports the model just created; `pdfPages` / `savedSettings` override the drawing's `pdfExport.pdfPages` / `pdfExport.savedSettings` for this export only. `{}` or no `arguments` uses the drawing's own. | `data.download_link`: a temporary `https://solver.skyciv.com/temp/<id>.pdf`. Verified 2026-11-25 (MT Solar uses `create` + `export.pdf` in one request). With no `pdfPages` in the drawing or the arguments it returns `{status: 1, data: "", msg: "PDF export failed."}`. |
 
 There is no `cloudcad.model.get`/`set` function: the API can't read a drawing's JSON back. Calling
 one returns `"The function '...' could not be found"`. DXF export is not available.
