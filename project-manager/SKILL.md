@@ -20,7 +20,7 @@ All functions use **0 API credits**.
 | Thing | Key | Where to get it |
 | --- | --- | --- |
 | Project | `project_uid` (string) | `create` → `data.uid`, or `list` → `[].uid` |
-| File | `file_uid` (string) | `S3D.file.save` with `return_uid_url: true` → the `u=` value in `data` (`.../structural?u=<file_uid>`), or `listUserFiles` → `[].uid` |
+| File | `file_uid` (string) | `S3D.file.save` with `return_uid_url: true` → the `u=` value in `data` (`.../structural?u=<file_uid>`); `standalone.baseplate.save` / `standalone.connection.save` with `return_uid_url: true`; or `getData` → `files[].file_uid` |
 | Folder | `folder_id` (integer) | `createFolder` → `data.folder.id`, or `getData` → `folders[].id` |
 
 `rename`, `archive` and `delete` also accept the integer `project_id`. `file_uids` is always an array (a single `file_uid` also works).
@@ -50,11 +50,10 @@ A request can't pass one function's output into the next. So steps that need the
 | `getRecent` | | 5 most recently opened projects |
 | `getLimit` | | `{ project_limit, current_projects_count }` (`-1` = unlimited, `0` = none on this plan) |
 | `create` | `name`, `org_sharing?`, `meta?` | the project (`uid`, `id`, `name`, …) |
-| `getData` | `project_uid` | `{ project_meta, files, folders, sharing, org_sharing, is_owner }` |
+| `getData` | `project_uid` | `{ project_meta, files, folders, sharing, org_sharing, is_owner }`. `files[]`: `file_uid`, `file_name`, `module` (`structural`, `baseplate_design` …), `folder_id`, `file_updated_at`, `owner` … |
 | `rename` / `archive` / `delete` | `project_uid` or `project_id` (+ `name` for rename) | `{ success: true }`. `delete` keeps the files. |
 | `getMeta` / `updateMeta` | `project_uid` (+ `details` object for update) | `{ project_id, details, last_updated }` |
-| `listUserFiles` | `search?` | up to 50 of the user's files: `uid`, `file_name`, `path`, `module` |
-| `listFiles` | `project_uid` | project files with `folder_id` |
+| `listFiles` | `project_uid` | project file links: `id`, `file_id` (integer, not the `file_uid`), `folder_id`. Use `getData` for uids and names. |
 | `addFiles` / `removeFiles` | `project_uid`, `file_uids` | `{ success, project_data }`. `removeFiles` only unlinks. |
 | `checkFile` | `file_uid` | `{ in_project, project_name? }` |
 | `createFolder` | `project_uid`, `name`, `parent_folder_id?` | `{ success, folder, project_data }` |
@@ -79,10 +78,24 @@ Prefix each with `project_manager.` (or `S3D.project_manager.` etc. inside a ses
 - **`getMeta` `details` is an object.** The endpoint sends it as a JSON string, which the API parses. `updateMeta`'s
   own response shows `project_id: 0`; use `getMeta` to read the stored record.
 - **`checkFile` on an unknown file** returns `{ in_project: false }`, not an error.
+- **`addFiles` doesn't skip a file that's already in the project: it adds another entry** (a model added
+  after every save showed 13 times in `getData`). Read `getData` → `files[].file_uid` first and add only
+  the new ones.
+- **`removeFiles` unlinks one entry per call** (`"1 file(s) removed"` with 13 entries of the same uid).
+  To clear duplicates, call it until `getData` shows one. It never deletes the file itself.
+- **`listUserFiles` doesn't exist** on the live API (*"The function 'project_manager.listUserFiles' does
+  not exist"*, 2026-12-04). Get `file_uid`s from the save that made each file, or from `getData`.
+- **Files from other modules can be added.** Base Plate Design files from `standalone.baseplate.save`
+  go in like S3D models (`module: baseplate_design`), and Connection Design files from
+  `standalone.connection.save` (new 2026-12-04). Both saves also take `project_uid` / `project_name` to
+  add the file to a project in the same call ([`baseplate`](../baseplate/SKILL.md) and
+  [`connection`](../connection/SKILL.md), step 6).
+- **The project's page** is `https://platform.skyciv.com/projects/<project_uid>` (`dev.skyciv.com` on dev).
 - **Not exposed yet:** project size and ZIP download. Both endpoints are broken server-side.
 
 ## Related skills
 
 - `skyciv-api-v3`: request envelope, auth and sessions.
 - `s3d-api`: `S3D.file.save` / `S3D.file.open`, which give the files you add to projects.
+- `baseplate` / `connection`: `standalone.baseplate.save` / `standalone.connection.save`, for their design files.
 - `cloudcad-api`: `cloudcad.file.save` for drawings.

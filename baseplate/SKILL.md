@@ -1,6 +1,6 @@
 ---
 name: baseplate
-description: "Use when designing or checking a steel column base plate connection through the SkyCiv API — base plate thickness and bearing, anchor bolts / anchor rods / holding-down bolts (tension, shear, pullout, concrete breakout, pryout, side-face blowout), column-to-plate welds, and the supporting concrete footing or pedestal. Covers the standalone.baseplate.start and standalone.baseplate.check calls, the full design_obj input (units_data, steel_parts, anchors, welds, loads, factors, detailing, design_settings) and how to read the per-check demand/capacity/ratio response, for AISC 360 / ACI 318 (American), AS 4100 / AS 3600 / AS 5216 (Australian), CSA S16 / A23.3 (Canadian) and EN 1993-1-8 / EN 1992-4 (Europe). Trigger even without the word SkyCiv, e.g. 'size a base plate for this column', 'check my anchor bolts', 'column footing connection', 'feed these support reactions into a base plate check'. Not for general member design (use run-quick-design) or for solving the frame itself (use s3d-api)."
+description: "Use when designing or checking a steel column base plate connection through the SkyCiv API — base plate thickness and bearing, anchor bolts / anchor rods / holding-down bolts (tension, shear, pullout, concrete breakout, pryout, side-face blowout), column-to-plate welds, and the supporting concrete footing or pedestal. Covers standalone.baseplate.start, check and save, the full design_obj input (units_data, steel_parts, anchors, welds, loads, factors, detailing, design_settings) and how to read the per-check demand/capacity/ratio response, for AISC 360 / ACI 318 (American), AS 4100 / AS 3600 / AS 5216 (Australian), CSA S16 / A23.3 (Canadian) and EN 1993-1-8 / EN 1992-4 (Europe). Trigger even without the word SkyCiv, e.g. 'size a base plate for this column', 'check my anchor bolts', 'column footing connection', 'feed these support reactions into a base plate check'. Not for general member design (use run-quick-design) or for solving the frame itself (use s3d-api)."
 ---
 
 # Base Plate Design
@@ -27,6 +27,7 @@ Only **concentric** column / plate / foundation layouts with **symmetric** ancho
    **is** the `arguments` object — not nested under another key.
 4. Check `response.status`. On `1`, read `errors` / `warnings` / `conflicts` (below) and fix the input.
 5. Scan every check for its `ratio` (see Reading the response).
+6. To save it: [`references/save.md`](references/save.md).
 
 ```json
 "functions": [
@@ -49,8 +50,7 @@ Each check takes **about 11–20 s** and uses one API credit.
 - **A failing `detailing` check hangs the call instead of erroring.** Verified with `embed_plate`
   (embedded plate side < 4 × anchor diameter): no `conflicts` are returned — the call runs until the
   server timeout (~45 s) and returns *"standalone.baseplate.check timed out"*. `options.timeout` does
-  not extend it. Treat any timeout as an input problem: check the detailing rules below against your
-  geometry before retrying.
+  not extend it. Check the detailing rules below, then retry once.
 - **`My` must be `"0"`.** It is reserved for future weak-axis support; any non-zero value (`"1"`,
   `"10"`) hangs the call until timeout.
 - **A `fixed` base needs a non-zero `Mz` in every load case.** Otherwise `status: 1` with the

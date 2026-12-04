@@ -996,7 +996,7 @@ const r = normalizeLoads(apiReply);   // {status,msg,data} or the full {response
 | `report_link` | Viewable calculation report (show it to the engineer) |
 | `units` | `{ pressure, length, force }` exactly as the API labels them (`psf`, `pa`, `kPa`, `ft`, `m`, `kip`, `kN`) |
 | `ok`, `reason` | `ok: false` always has a `reason`: `site_only: …` (no `building_data` — e.g. `getSiteData`, `loads.getLoads_asce_wind_only`) or `failed: <msg>` |
-| `site` | `{ wind_speed, wind_speed_unit, snow_load, snow_load_unit }` from `wind_data` / `snow_data` |
+| `site` | `{ wind_speed, wind_speed_unit, wind_region, snow_load, snow_load_unit }` from `wind_data` / `snow_data`. AS/NZS 1170.2 returns no `wind_data.wind_speed`, only `wind_region` (e.g. `B1`): `wind_speed` is then the regional speed V_R from `wind_pressure.pressures.api_wind_parameters.VR` (verified 2026-12-03, Toowoomba QLD: region B1, V_R 57 m/s) |
 | `wind.family` | Which parser ran: `asce` (ASCE 7 + NSCP MWFRS), `as1170`, `nbcc`, `en1991` (also SANS 10160), `is875`, `cfe`, `open_roof` (CFE pitched / canopy), `cte`, `solar_panel` (AS/NZS ground solar), `circular_bin` (ASCE tanks), `cladding` (C&C only), `forces` (non-building structures), `as4055`, `none` (nothing came back), `unsupported` (read `pressures` directly) |
 | `wind.records[]` | `{ direction, case, internal, surface, zone, elevation, p }` — see below |
 | `wind.cladding[]` | C&C: `{ zone, area, elevation, level, p_min, p_max }` (envelope per zone; design cladding/fixings with these, don't apply them to the frame) |

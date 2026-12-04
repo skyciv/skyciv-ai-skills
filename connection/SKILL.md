@@ -1,6 +1,6 @@
 ---
 name: connection
-description: "Use when designing or checking a steel connection through the SkyCiv API with SkyCiv Connection Design — beam-to-column and beam-to-girder shear connections (single/double angle, single/double plate …) and vertical/horizontal brace connections (gusset plates, angles): bolt groups, welds, plates, angles, coped beams and detailing limits. Covers standalone.connection.start and standalone.connection.check, the connection JSON exported from the UI (modal_data, assembly, fixtures, loads) and how to read results_array (demand, capacity, ratio, header rows, detailing items), for AISC 360-16 / 360-22 (ASD, LRFD) and AS 4100:2020. Trigger even without the word SkyCiv, e.g. 'check this shear tab', 'design a gusset plate for this brace', 'will this double angle connection work', 'feed these end forces into a connection check'. Not for column base plates / anchor bolts (use baseplate) or for solving the frame (use s3d-api)."
+description: "Use when designing or checking a steel connection through the SkyCiv API with SkyCiv Connection Design — beam-to-column and beam-to-girder shear connections (single/double angle, single/double plate …) and vertical/horizontal brace connections (gusset plates, angles): bolt groups, welds, plates, angles, coped beams and detailing limits. Covers standalone.connection.start, check and save, the connection JSON exported from the UI (modal_data, assembly, fixtures, loads) and how to read results_array (demand, capacity, ratio, header rows, detailing items), for AISC 360-16 / 360-22 (ASD, LRFD) and AS 4100:2020. Trigger even without the word SkyCiv, e.g. 'check this shear tab', 'design a gusset plate for this brace', 'will this double angle connection work', 'feed these end forces into a connection check'. Not for column base plates / anchor bolts (use baseplate) or for solving the frame (use s3d-api)."
 ---
 
 # Connection Design
@@ -31,6 +31,8 @@ SkyCiv `standalone.connection` API, which drives [SkyCiv Connection Design](http
    connection JSON **is** the `arguments` object. Don't nest it under another key.
 4. Check `response.status`. On `1`, read `errors` (see [Errors](#errors)) and fix the input.
 5. Scan `results_array` for the governing `ratio` (see [Reading the response](#reading-the-response)).
+6. Optional: `standalone.connection.save` saves it as a Connection Design file. Read
+   [`references/save.md`](references/save.md) first (new 2026-12-04, verified live).
 
 ```json
 "functions": [
@@ -54,6 +56,15 @@ A check takes **about 10–20 s** and uses **one API credit**, even when it fail
 - **Changing only `<member>_section` is enough.** Verified: changing `beam_section` from `W12x14` to
   `W18x50` without touching `beam_dims` moved the beam-web bearing capacity by exactly the web-thickness
   ratio (20.7 → 36.8 kip). Geometry is re-read from the library by name, which must match exactly.
+- **…but `<member>_shape` must match the new section's shape.** A `200 UB 29.8` put in `column_section`
+  of a template whose `column_shape` is `"UC"` fails with `errors: ["Column: Column Section"]`; with
+  `column_shape: "UB"` it runs (verified 2026-12-03, AS 4100:2020 single-angle beam-to-column). Set it
+  from the section name: `UB`, `UC`, `WB`, `WC`, `PFC`, `SHS`, `RHS`, `CHS`, `EA`, `UA` (Australian), `W`
+  for AISC W shapes. Same for `beam_shape` and `girder_shape`.
+- **Save with `standalone.connection.save` only.** It's new (2026-12-04). Other names
+  (`standalone.connection.file.save`, `.saveFile`, `.saveDesign`, `.export`,
+  `standalone.project_manager.saveFile` / `createFile` / `uploadFile`) return *"The function '…' does not
+  exist"*. See [`references/save.md`](references/save.md).
 - **Load values are strings**, and one field can hold several comma-separated values: `"49,-49"`
   checks the brace in both tension and compression (verified: tension and compression checks both
   ran at 49 kip).
@@ -173,6 +184,8 @@ On `status: 1`, `errors` holds the reason:
 |---|---|
 | `["modal_data.code is missing."]` (also `type`, `config`, `unit_system`, or a missing `assembly` / `fixtures` / `loads`) | The file's shape is wrong. Nothing was loaded. Verified. |
 | `["Beam: Section"]`, `["Fixture 2: Bolt Diameter"]` | `"<group>: <field>"`: the same fields the UI's *Invalid Input* alert lists. Verified for a blank `beam_section`. |
+| *"Saving isn't supported on the connection design page through the API yet."* | `standalone.connection.save` couldn't save in this environment. Link the report instead (see [`references/save.md`](references/save.md)). |
+| `["Column: Column Section"]` | The section doesn't match `column_shape` (e.g. a UB in a UC template). Set the shape to the section's (see Gotchas). Verified. |
 | server message, sometimes with `response` | The solver job failed. |
 
 `warnings` such as "the connection data is still loading" are not failures. The check runs anyway.

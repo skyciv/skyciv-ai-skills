@@ -15,7 +15,7 @@
  *     status, errors, warnings, // passed through from the API
  *     report_link,
  *     units: { pressure, length, force },
- *     site: { wind_speed, wind_speed_unit, snow_load, snow_load_unit } | null,
+ *     site: { wind_speed, wind_speed_unit, wind_region, snow_load, snow_load_unit } | null,  // AS/NZS: wind_speed = V_R
  *     wind: { family, pressure_type,
  *             records:  [ {direction, case, internal, surface, zone, elevation, p} ],   // surface pressures
  *             cladding: [ {zone, area, elevation, p_min, p_max} ],                       // C&C envelope
@@ -435,8 +435,12 @@ function normalizeLoads(resp) {
   }
   if (wind) checkNscpSpeed(d, wp, wind);
   const ok = !!(wp || snow || seismic);
+  // AS/NZS 1170.2 has no wind_data.wind_speed: the regional speed V_R comes back with the wind parameters
+  const par = wp && (wp.pressures || wp);
+  const apiPar = par && (par.api_wind_parameters || par.wind_parameters);
   const site = d.wind_data || d.snow_data ? {
-    wind_speed: num(d.wind_data && d.wind_data.wind_speed), wind_speed_unit: (d.wind_data && d.wind_data.wind_speed_unit) || null,
+    wind_speed: num(d.wind_data && d.wind_data.wind_speed) ?? num(apiPar && apiPar.VR), wind_speed_unit: (d.wind_data && d.wind_data.wind_speed_unit) || null,
+    wind_region: (d.wind_data && d.wind_data.wind_region) || null,
     snow_load: num(d.snow_data && d.snow_data.snow_load), snow_load_unit: (d.snow_data && d.snow_data.snow_load_unit) || null,
   } : null;
   const reason = ok ? null
