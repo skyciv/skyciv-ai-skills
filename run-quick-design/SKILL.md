@@ -1,6 +1,6 @@
 ---
 name: run-quick-design
-description: "Use when running a SkyCiv Quick Design calculator through its REST endpoint (POST https://qd.skyciv.com/run, API token auth): 154 calculators by UID for concrete beams/columns/slabs/footings, steel, timber, aluminium, connections, foundations, retaining walls and loads, with a catalogue plus schema, sample input and sample output for each, and browser console commands (SKYCIV_DESIGN.*) for driving an open Quick Design page. Always use it for concrete design. Trigger even without the word SkyCiv, e.g. 'check this RC beam to ACI 318', 'size a timber joist', 'run the pad footing calculator', 'which calculator checks a fillet weld'. Not for steel, cold-formed or timber members of a solved S3D model when S3D.design.member.check supports the code (use s3d-api), or for writing a new calculator (use build-quick-design-calculator)."
+description: "Use when running a SkyCiv Quick Design calculator through its REST endpoint (POST https://qd.skyciv.com/run, API token auth): 154 calculators by UID for concrete beams/columns/slabs/footings, steel, timber, aluminium, connections, foundations, retaining walls and loads, with a catalogue plus schema, sample input and sample output for each, batch runs (POST /runBatch) that check many alternatives in one request for optimisation, and browser console commands (SKYCIV_DESIGN.*) for driving an open Quick Design page. Always use it for concrete design. Trigger even without the word SkyCiv, e.g. 'check this RC beam to ACI 318', 'size a timber joist', 'run the pad footing calculator', 'which calculator checks a fillet weld', 'find the lightest beam that passes', 'try 20 footing sizes'. Not for steel, cold-formed or timber members of a solved S3D model when S3D.design.member.check supports the code (use s3d-api), or for writing a new calculator (use build-quick-design-calculator)."
 ---
 
 # Run Quick Design Calculator
@@ -12,6 +12,7 @@ The library covers 154 calculators across structural, foundation, steel, concret
 
 - **API endpoint:** `POST https://qd.skyciv.com/run`
 - **Auth:** Requires a SkyCiv API token — get yours at https://platform.skyciv.com/api
+- **Batch endpoint:** `POST https://qd.skyciv.com/runBatch`: one calculator, many inputs, results in input order. Use it to optimise (see [Batch runs](#batch-runs-optimise-by-checking-many-alternatives-at-once))
 - **[Full calculator catalogue](./assets/catalogue.md)**
 - **[Browser console commands](./assets/console-commands.md)** — drive an open Quick Design page from DevTools (readiness checks, set inputs, run, read results and the solve log)
 - **Writing or editing a calc pack** (including `s3d_integration.js` so it runs inside S3D against every member of a solved model)? That's authoring, not calling: see [`build-quick-design-calculator`](../build-quick-design-calculator/SKILL.md) and its [S3D integration guide](../build-quick-design-calculator/references/s3d-integration.md).
@@ -32,6 +33,7 @@ The library covers 154 calculators across structural, foundation, steel, concret
    - an edition the user explicitly requires that only Quick Design has (e.g. AISC 360-22);
    - connections, base plates, plates, lugs, purlins, foundations, and loads;
    - a single hand check with no model;
+   - **sizing and optimisation**: a batch run over candidate sections or dimensions (see [Batch runs](#batch-runs-optimise-by-checking-many-alternatives-at-once)) is the fastest way to find the lightest member that passes. When the member belongs to an S3D model and Member Design supports the code, still confirm the chosen sizes with `S3D.design.member.check` on the re-solved model;
    - building an S3D calc pack (see [`build-quick-design-calculator`](../build-quick-design-calculator/references/s3d-integration.md)).
 
 The Quick Design calc → Member Design `design_code` mapping is in [`s3d-api`](../s3d-api/SKILL.md#member-design-vs-quick-design-which-to-use).
@@ -176,52 +178,58 @@ node skills/compile.js            # all calculators
 node skills/compile.js --public   # public calculators only
 ```
 
-# How to Batch Call a single calculator
+## Batch runs: optimise by checking many alternatives at once
 
-If you need to run a single calculator multiple times with different inputs, you can use the `runBatch` endpoint.
-
-This is more efficient than calling the `run` endpoint multiple times, and should be used if you need to optimise a run. For example, if you are trying to find the optimal depth, you can batchRun the same calculator with different depths, and find the optimal depth that way:
+`POST https://qd.skyciv.com/runBatch` runs **one calculator** against **many inputs** in a single request and
+returns one result per input, **in the same order**. It's much faster than calling `/run` in a loop, so use it
+whenever you compare alternatives: candidate sections, footing sizes, slab depths, bar arrangements, grades.
 
 ```js
+const inputs = candidates.map((c) => Object.assign({}, sample_input, { /* the fields that change */ }));
 
-//BATCH RUN
-let how_many_to_test = 50;
-let input_batch = [
-    {
-        // Input object matching the calculator's schema.json
-        // See sample_input.json for a ready-to-use example
-    },
-    {
-        // Input object matching the calculator's schema.json
-        // See sample_input.json for a ready-to-use example
-    },
-]
-
-fetch('https://qd.skyciv.com/runBatch', {
-    method: "POST",
-    headers: {
-        "Content-Type": "application/json"
-    },
+const res = await fetch('https://qd.skyciv.com/runBatch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
         payload: JSON.stringify({
-            uid: "2015-as4100-i-beam-capacity-calculator",
-            auth: "SKYCIV_USERNAME_HERE",
-            key: "SKYCIV_KEY_HERE",
-            input_arr: input_batch,
-            pdf_report: true,
+            uid: '2015-as4100-i-beam-capacity-calculator',
+            auth: 'you@example.com',
+            key: 'YOUR_API_TOKEN',
+            input_arr: inputs,   // one full input object per alternative
+            pdf_report: false    // skip PDFs in a sweep: faster
         })
     })
-})
-.then(response => response.json())
-.then(data => {
-    console.log(data);
 });
-
+const results = await res.json(); // array, results[i] belongs to inputs[i]
 ```
 
-The result object will come back as an array of results, with the same order as the input batch. So if you send in 50 inputs, you will get back an array of 50 results, which you can then iterate through to find the optimal depth.
+The payload is the same as `/run` except `input` becomes `input_arr`. Each entry of the result array has the
+same shape as a `/run` response (`status`, `data.results`, `msg`).
 
-# How to open a file you've just created
+### How to optimise with a batch
+
+1. **Start from a known-good input.** Build every alternative from `sample_input.json` (or your own passing
+   input) and change only the fields being varied plus the design actions. Every input in the batch must be
+   complete: the endpoint does not fill in defaults across inputs.
+2. **Generate plausible candidates only.** Narrow the search with a quick estimate first (span/depth, a
+   rule-of-thumb capacity) so the batch holds roughly 10–50 sensible options, not the whole library.
+3. **Run the batch with `pdf_report: false`.** Keep batches to 50 inputs or fewer per request (the limit isn't
+   documented); split larger sweeps.
+4. **Score each result.** A run passes when every `utility` value is ≤ 1.0, no `utility_boolean` is 1 and no
+   `custom_box` is `"FAIL"`. Record the largest `utility` value as the governing ratio. Treat a run with
+   `status: 1` as failed, not as passing.
+5. **Pick the winner by your objective**: least mass, least depth, least concrete volume, or least cost. Not
+   the highest passing utilisation: a slightly lighter section at 0.98 beats a heavier one at 0.99 only if it
+   really is lighter.
+6. **Refine if needed.** If the steps between candidates were coarse (e.g. footing width in 300 mm steps), run
+   a second, finer batch around the winner.
+7. **Re-run the winner alone with `/run` and `pdf_report: true`** for its full results, the report link, and
+   the Quick Design link (below) to give the engineer.
+
+Report how many alternatives you checked, how many passed, and why the winner won (e.g. "lightest of 9
+passing sections out of 14 checked").
+
+## How to open a file you've just created
 
 You can also allow the user to open the file by appending the parameters after the URL. For example:
 
@@ -263,7 +271,7 @@ url.searchParams.set('loading_table', JSON.stringify([
 // url.toString() is the link to give the user
 ```
 
-# Footing loads from an analysis model
+## Footing loads from an analysis model
 
 When the loads for a footing calculator come from a solved S3D model (see [`analysis-results`](../analysis-results/SKILL.md)), build `loading_table` from the support's **unfactored reactions per load case**, not from load combinations. The calculator applies its own factors through `lc_table`.
 

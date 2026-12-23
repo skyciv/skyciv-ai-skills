@@ -170,16 +170,41 @@ Imperial defaults: `ft`, `in`, `ksi`, `lb/ft3`, `kip`, `kip-ft`, `ksf`, `kip`, `
 
 | Key | Type | Description |
 |---|---|---|
-| `nodes` | `[integer]` | Node IDs forming the plate (min 3, sequential order) |
+| `nodes` | `string` | Comma-separated node IDs forming the plate outline, in order around the edge (min 3), e.g. `"1,2,3,4"`. This is how S3D saves it. An array `[1,2,3,4]` is also read, but write the string |
 | `thickness` | `float` | Plate thickness (section_length units) |
+| `membrane_thickness` | `float` or `""` | Optional thickness for membrane (in-plane) stiffness; `""` uses `thickness` |
+| `bending_thickness` | `float` or `""` | Optional thickness for bending stiffness; `""` uses `thickness` |
+| `shear_thickness` | `float` or `""` | Optional thickness for shear stiffness; `""` uses `thickness` |
 | `material_id` | `integer` | Material ID |
 | `rotZ` | `float` | Rotation about local Z in degrees (default `0`) |
 | `type` | `string` | `"auto"` — considers shear deformation automatically |
 | `diaphragm` | `string` | `"no"` or `"rigid"` |
 | `diaphragm_internal_nodes` | `[integer]` or `null` | Internal node IDs included in a rigid diaphragm for this plate; `null` if not applicable |
 | `diaphragm_fixity` | `string` or `null` | Fixity/restraint applied to the diaphragm; `null` if not applicable |
-| `drilling_stiffness_factor` | `float` | Factor applied to the plate's drilling (rotational) stiffness about its normal axis |
+| `offset` | `float` | Plate offset (default `0`) |
 | `state` | `string` | `"stress"` or `"strain"` |
+| `drilling_stiffness_factor` | `float` | Factor applied to the plate's drilling (rotational) stiffness about its normal axis |
+| `holes` | `[string]` | Optional cutouts (openings). Each entry is one hole: a **comma-separated string** of node IDs around the opening, e.g. `["5,6,7,9"]`. Leave out, or `[]`, for no holes |
+
+**Holes (cutouts).** Each hole is its own closed outline of nodes: add the hole's corner nodes to the model's `nodes` (not to the plate's own `nodes` string), in the plate's plane and inside its outline, and list them in order around the opening. The hole's node IDs don't need to be consecutive. Two holes are two strings: `["5,6,7,9", "10,11,12,13"]`.
+
+> **Gotcha:** each hole is a *string*, not an array. `holes: [[5,6,7,9]]` crashes the S3D renderer (`split is not a function`) and the model won't display. Write `holes: ["5,6,7,9"]`.
+
+Like any plate, it has to be meshed before it is analysed, and only `S3D.mesher.autoMesher` / `autoMeshAll` handle holes; `meshPlates` doesn't (see the s3d-apps meshing reference).
+
+```json
+"nodes": {
+  "1": { "x": 0, "y": 0, "z": 0 }, "2": { "x": 1, "y": 0, "z": 0 }, "3": { "x": 1, "y": 0, "z": 1 }, "4": { "x": 0, "y": 0, "z": 1 },
+  "5": { "x": 0.1, "y": 0, "z": 0.1 }, "6": { "x": 0.2, "y": 0, "z": 0.1 }, "7": { "x": 0.2, "y": 0, "z": 0.4 }, "9": { "x": 0.1, "y": 0, "z": 0.4 }
+},
+"plates": {
+  "1": {
+    "nodes": "1,2,3,4", "thickness": 5, "membrane_thickness": "", "bending_thickness": "", "shear_thickness": "",
+    "material_id": 1, "rotZ": 0, "type": "auto", "diaphragm": "no", "offset": 0, "state": "stress",
+    "drilling_stiffness_factor": 1, "holes": ["5,6,7,9"]
+  }
+}
+```
 
 ---
 
